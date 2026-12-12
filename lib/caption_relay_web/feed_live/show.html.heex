@@ -1,0 +1,256 @@
+<div
+  id="relay-app"
+  class="relay-app"
+  data-connection="offline"
+  phx-connected={JS.set_attribute({"data-connection", "online"}, to: "#relay-app")}
+  phx-disconnected={JS.set_attribute({"data-connection", "offline"}, to: "#relay-app")}
+>
+  <.header locale={@locale} page={@page} operator={@operator} />
+  <main id="main" tabindex="-1" class="shell workspace">
+    <%= if @page == :audience do %>
+      <section class="intro" aria-labelledby="event-title">
+        <div class="intro-copy">
+          <span class="event-tag"><span aria-hidden="true"></span>{Locale.text(
+            @locale,
+            if(@demo, do: :demo, else: :live_event)
+          )}</span>
+          <h1 id="event-title">{Locale.text(@locale, :event_title)}</h1>
+          <p>{Locale.text(@locale, :event_subtitle)}</p>
+        </div>
+        <div class="event-photo">
+          <img src="/media/assembly.webp" width="1152" height="648" alt="" fetchpriority="high" />
+        </div>
+      </section>
+    <% else %>
+      <section class="intro operator-intro" aria-labelledby="console-title">
+        <div class="intro-copy">
+          <span class="event-tag"><span aria-hidden="true"></span>{Locale.text(
+            @locale,
+            :event_title
+          )}</span>
+          <h1 id="console-title">{Locale.text(@locale, :console)}</h1>
+          <p>{Locale.text(@locale, :console_intro)}</p>
+        </div>
+        <p class="operator-profile">
+          <span class="avatar" aria-hidden="true">{String.first(Locale.operator(@operator))}</span>
+          <span>
+            <small>{Locale.text(@locale, :operator_label)}</small>
+            <strong>{Locale.operator(@operator)}</strong>
+          </span>
+        </p>
+      </section>
+      <div class="operator-grid">
+        <section class="panel card editor" aria-labelledby="composer-title">
+          <div class="card-header">
+            <div class="square-icon"><.icon name={:caption} /></div>
+            <div>
+              <h2 id="composer-title">{Locale.text(@locale, :composer)}</h2>
+              <p>{Locale.text(@locale, :ack)} {Locale.language(@locale)}</p>
+            </div>
+          </div>
+          <p :if={@error} class="message error" role="alert">{Locale.text(@locale, @error)}</p>
+          <p :if={@notice} class="message success" role="status">
+            {Locale.text(@locale, @notice)}
+          </p>
+          <form
+            :if={@operator == @room.owner}
+            id="caption-editor"
+            class="fields"
+            method="post"
+            phx-change="draft"
+            phx-submit="publish"
+            phx-auto-recover="draft"
+          >
+            <input type="hidden" name="cue[request_id]" value={@draft["request_id"]} />
+            <label for="cue-speaker">{Locale.text(@locale, :speaker)}</label>
+            <input
+              id="cue-speaker"
+              name="cue[speaker]"
+              value={@draft["speaker"]}
+              placeholder={Locale.text(@locale, :speaker_hint)}
+              maxlength="48"
+              phx-debounce="240"
+              required
+            />
+            <label for="cue-body">{Locale.text(@locale, :body)}</label>
+            <textarea
+              id="cue-body"
+              name="cue[body]"
+              placeholder={Locale.text(@locale, :body_hint)}
+              rows="4"
+              maxlength={@max_body}
+              aria-describedby="caption-limit"
+              phx-debounce="240"
+              required
+            ><%= @draft["body"] %></textarea>
+            <div class="form-actions">
+              <small id="caption-limit">{Locale.text(@locale, :length_hint)}</small>
+              <button class="button accent" type="submit">{Locale.text(@locale, :publish)}
+              <.icon name={:arrow} /></button>
+            </div>
+          </form>
+          <p :if={@operator != @room.owner} class="message">{Locale.text(@locale, :waiting)}</p>
+        </section>
+        <aside class="panel card controls" aria-labelledby="floor-title">
+          <div class="card-header">
+            <div class="square-icon"><.icon name={:handoff} /></div>
+            <div>
+              <h2 id="floor-title">{Locale.text(@locale, :floor)}</h2>
+            </div>
+          </div>
+          <dl class="control-facts">
+            <div>
+              <dt>{Locale.text(@locale, :current_operator)}</dt>
+              <dd>{Locale.operator(@room.owner) || Locale.text(@locale, :unattended)}</dd>
+            </div>
+            <div :if={@pending}>
+              <dt>{Locale.text(@locale, :pending)}</dt><dd>
+                {Locale.operator(@room.handoff_to)}
+              </dd>
+            </div>
+          </dl>
+          <p class="control-help">{Locale.text(@locale, :handoff_help)}</p>
+          <div class="control-actions">
+            <button
+              :if={is_nil(@room.owner)}
+              class="button accent"
+              type="button"
+              phx-click="control"
+              phx-value-action="claim"
+              phx-value-revision={@room.revision}
+            >{Locale.text(@locale, :claim)}</button>
+            <button
+              :if={@pending && @room.handoff_to == @operator}
+              class="button accent"
+              type="button"
+              phx-click="control"
+              phx-value-action="accept"
+              phx-value-revision={@room.revision}
+            >{Locale.text(@locale, :accept)}</button>
+            <button
+              :if={@room.owner == @operator && !@pending}
+              class="button accent"
+              type="button"
+              phx-click="control"
+              phx-value-action="offer"
+              phx-value-revision={@room.revision}
+            >{Locale.text(@locale, :offer)}</button>
+            <button
+              :if={@room.owner == @operator && @pending}
+              class="button"
+              type="button"
+              phx-click="control"
+              phx-value-action="cancel"
+              phx-value-revision={@room.revision}
+            >{Locale.text(@locale, :cancel)}</button>
+            <button
+              :if={@room.owner == @operator}
+              class="button"
+              type="button"
+              phx-click="control"
+              phx-value-action="release"
+              phx-value-revision={@room.revision}
+            >{Locale.text(@locale, :release)}</button>
+          </div>
+        </aside>
+      </div>
+    <% end %>
+
+    <div id="caption-grid" class="caption-grid" phx-hook="RelayControls">
+      <section class="caption-stage" aria-labelledby="caption-title">
+        <div class="stage-header">
+          <div class="stage-title">
+            <span class="stage-icon"><.icon name={:caption} /></span>
+            <h2 id="caption-title">{Locale.text(@locale, :live_captions)}</h2>
+          </div>
+          <span
+            class="connection"
+            role="status"
+            aria-label={Locale.text(@locale, :activity_label)}
+          >
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="status-up">{Locale.text(@locale, :connected)}</span>
+            <span class="status-down">{Locale.text(@locale, :reconnecting)}</span>
+          </span>
+        </div>
+        <div class="stage-body">
+          <div class="stage-copy" role="status" aria-live="polite" aria-atomic="true">
+            <%= if @latest do %>
+              <div class="speaker">
+                <span></span><span>{@latest.speaker}</span>
+                <span aria-hidden="true">·</span><time datetime={
+                  DateTime.to_iso8601(@latest.published_at)
+                }>{Locale.elapsed(@latest, @room)}</time>
+              </div>
+              <p class="current-caption" data-sequence={@latest.sequence}>{@latest.body}</p>
+            <% else %>
+              <p class="waiting-caption">{Locale.text(@locale, :no_cues)}</p>
+            <% end %>
+          </div>
+        </div>
+        <div class="stage-footer">
+          <span><.icon name={:activity} /> {Locale.text(@locale, :manual)}</span>
+          <div class="stage-actions">
+            <button
+              type="button"
+              class="stage-button"
+              data-type-size
+              aria-pressed="false"
+              title={Locale.text(@locale, :adjust)}
+              aria-label={"Aa · " <> Locale.text(@locale, :adjust)}
+            >Aa</button>
+            <button
+              :if={@page == :audience}
+              type="button"
+              class="stage-button"
+              data-copy-link
+              data-copied={Locale.text(@locale, :copied)}
+              data-failed={Locale.text(@locale, :copy_failed)}
+            >
+              <.icon name={:link} /> {Locale.text(@locale, :copy)}
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="panel transcript" aria-labelledby="transcript-title">
+        <div class="transcript-header">
+          <div>
+            <h2 id="transcript-title">{Locale.text(@locale, :transcript)}</h2>
+            <p>{Locale.language(@locale)}</p>
+          </div>
+          <a
+            class="button icon-button"
+            href={"/#{@locale}/transcript"}
+            download
+            title={Locale.text(@locale, :download)}
+            aria-label={Locale.text(@locale, :download)}
+          >
+            <.icon name={:download} />
+          </a>
+        </div>
+        <p :if={@captions == []} class="empty-transcript">{Locale.text(@locale, :no_cues)}</p>
+        <ol
+          :if={@captions != []}
+          class="transcript-list"
+          tabindex="0"
+          aria-labelledby="transcript-title"
+        >
+          <li
+            :for={cue <- @captions}
+            :key={cue.id}
+            class={["cue", @latest && cue.id == @latest.id && "current"]}
+            data-sequence={cue.sequence}
+          >
+            <div class="cue-meta">
+              <time datetime={DateTime.to_iso8601(cue.published_at)}>{Locale.elapsed(cue, @room)}</time>
+              <strong>{cue.speaker}</strong>
+            </div>
+            <p>{cue.body}</p>
+          </li>
+        </ol>
+      </section>
+      <span data-copy-status class="visually-hidden" role="status"></span>
+    </div>
+  </main>
+  <.footer locale={@locale} />
+</div>

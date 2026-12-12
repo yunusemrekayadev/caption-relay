@@ -1,0 +1,49 @@
+x-database: &database
+  POSTGRES_HOST: db
+  POSTGRES_USER: caption
+  POSTGRES_DB: caption
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment: *database
+    volumes:
+      - caption_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -q -U caption -d caption"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+  app:
+    image: caption-relay:local
+    build: .
+    environment:
+      <<: *database
+      RELAY_SECRET: ${RELAY_SECRET:?Set RELAY_SECRET}
+      AYLIN_PASSWORD: ${AYLIN_PASSWORD:?Set AYLIN_PASSWORD}
+      EMRE_PASSWORD: ${EMRE_PASSWORD:?Set EMRE_PASSWORD}
+      RELAY_DEMO: ${RELAY_DEMO:-false}
+      RELAY_HOST: ${RELAY_HOST:-127.0.0.1}
+      RELAY_PUBLIC_PORT: ${RELAY_PUBLIC_PORT:-4207}
+      RELAY_HTTPS: ${RELAY_HTTPS:-false}
+    ports: ["127.0.0.1:${RELAY_PUBLIC_PORT:-4207}:4000"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, curl, -fsS, "http://localhost:4000/health"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+  verify:
+    profiles: [verify]
+    image: caption-relay-verification:local
+    build:
+      context: .
+      target: verify
+    environment: *database
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  caption_data:

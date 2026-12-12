@@ -1,0 +1,12 @@
+/.env
+/.env.*
+!/.env.example
+/compose.override.yml
+/_build/
+/deps/
+/cover/
+/node_modules/
+/test-results/
+/playwright-report/
+/TestResults/
+/erl_crash.dump
